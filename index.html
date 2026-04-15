@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>季節の日記 Cloud</title>
+    <style>
+        /* スタイルは元のデザインを維持 */
+        :root { --primary: #6c5ce7; --bg: #f8f9fa; --card: #ffffff; --accent: yellow; }
+        body.spring { --seasonal-bg: #fff0f6; --seasonal-border: #ffdeeb; --accent: #ff92bc; }
+        body.summer { --seasonal-bg: #e3f2fd; --seasonal-border: #bbdefb; --accent: #2196f3; }
+        body.autumn { --seasonal-bg: #fff3e0; --seasonal-border: #ffe0b2; --accent: #fb8c00; }
+        body.winter { --seasonal-bg: #eceff1; --seasonal-border: #cfd8dc; --accent: #607d8b; }
+        body { font-family: sans-serif; background: var(--seasonal-bg, var(--bg)); margin: 0; padding: 10px; transition: background-color 1s ease; }
+        .app { width: 100%; max-width: 900px; margin: 0 auto; }
+        .card { background: var(--card); border-radius: 15px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; border-top: 8px solid var(--accent); }
+        .nikki { font-size: 1.5rem; margin: 20px; color: #333; font-weight: 900; flex: 1; }
+        h1 { font-size: 2.2rem; color: #333; text-align: center; margin-bottom: 20px; border: dashed 4px var(--accent); background: linear-gradient(transparent 50%, var(--seasonal-border) 50%); }
+        .aiueo { display: flex; align-items: center; justify-content: center; padding: 10px; flex-wrap: wrap; }
+        #season-icon { font-size: 100px; text-align: center; margin-right: 20px; }
+        .date-selector { text-align: center; margin-bottom: 20px; }
+        .date-selector input { padding: 10px; border-radius: 10px; border: 2px solid var(--accent); font-size: 1.1rem; width: 80%; }
+        h2 { font-size: 1rem; margin-bottom: 8px; border-left: 5px solid var(--accent); padding-left: 10px; color: #444; margin-top: 15px; }
+        .grid { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
+        .btn-check { flex: 1; border: 2px solid #eee; background: white; border-radius: 12px; padding: 15px 5px; cursor: pointer; font-size: 1.3rem; transition: 0.2s; }
+        .btn-check.active { border-color: var(--accent); background: var(--seasonal-bg); transform: scale(0.95); }
+        .row { display: flex; gap: 15px; margin-bottom: 20px; }
+        input[type="time"], textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1.1rem; box-sizing: border-box; }
+        textarea { height: 80px; resize: none; }
+        .save-btn { width: 100%; background: var(--accent); color: white; border: none; padding: 18px; border-radius: 35px; font-weight: bold; font-size: 1.2rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .table-container { width: 100%; overflow-x: auto; background: white; border-radius: 8px; }
+        table { border-collapse: collapse; min-width: 100%; line-height: 1.1; }
+        th.label-col { position: sticky; left: 0; background: var(--seasonal-bg); color: #333; z-index: 10; min-width: 50px; font-size: 0.65rem; border-right: 1.5px solid var(--accent); padding: 4px; }
+        td, th { border: 1px solid #eee; padding: 3px; text-align: center; min-width: 45px; font-size: 0.65rem; }
+        .memo-row td { font-size: 0.6rem; white-space: normal; text-align: left; padding: 4px; }
+        span { font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <div class="card">
+        <h1 id="seasonal-title">今日の日記</h1>
+        <div class="aiueo"> 
+            <div id="season-icon">🌸</div>
+            <p class="nikki">クラウド保存で、<br>どこからでも日記を！</p>
+        </div>
+
+        <div class="date-selector">
+            <input type="date" id="target-date">
+        </div>
+
+        <h2>今日の体調</h2>
+        <div class="grid" id="mood-group">
+            <button class="btn-check" onclick="selectItem(this, 'mood-group')">😊<br><span>ハッピー</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'mood-group')">😴<br><span>眠い</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'mood-group')">🥺<br><span>悲しい</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'mood-group')">💢<br><span>イライラ</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'mood-group')">🤢<br><span>気持ち悪い</span></button>
+        </div> 
+
+        <h2>今日の眠さ</h2>
+        <div class="grid" id="sleepiness-group">
+            <button class="btn-check" onclick="selectItem(this, 'sleepiness-group')">1<br><span>スッキリ</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'sleepiness-group')">2<br><span>普通</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'sleepiness-group')">3<br><span>ちょっと</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'sleepiness-group')">4<br><span>かなり</span></button>
+            <button class="btn-check" onclick="selectItem(this, 'sleepiness-group')">5<br><span>限界</span></button>
+        </div>
+            
+        <h2>ごはん</h2>
+        <div class="grid" id="meal-group">
+            <div class="meal-unit"><span class="meal-label">昨晩</span><button class="btn-check meal-btn" onclick="this.classList.toggle('active')">🍛</button></div>
+            <div class="meal-unit"><span class="meal-label">朝</span><button class="btn-check meal-btn" onclick="this.classList.toggle('active')">🍞</button></div>
+            <div class="meal-unit"><span class="meal-label">昼</span><button class="btn-check meal-btn" onclick="this.classList.toggle('active')">🍱</button></div>
+            <div class="meal-unit"><span class="meal-label">夜</span><button class="btn-check meal-btn" onclick="this.classList.toggle('active')">🍚</button></div>
+            <div class="meal-unit"><span class="meal-label">おやつ</span><button class="btn-check meal-btn" onclick="this.classList.toggle('active')">🍭</button></div>
+        </div>
+
+        <h2>睡眠</h2>
+        <div class="row">
+            <div style="flex:1"><span>寝た</span><input type="time" id="sleepT" step="900" value="23:00"></div>
+            <div style="flex:1"><span>起きた</span><input type="time" id="wakeT" step="900" value="07:00"></div>
+        </div>
+
+        <textarea id="memo" placeholder="今日のメモ..."></textarea>
+        <button class="save-btn" onclick="handleSave()">クラウドに保存する</button>
+    </div>
+
+    <div class="card history-card">
+        <h2 style="font-size: 0.8rem; margin-bottom: 5px;">履歴（全デバイス共通）</h2>
+        <div class="table-container">
+            <table id="matrix-table">
+                <tr id="row-date"><th class="label-col">日付</th></tr>
+                <tr id="row-mood"><th class="label-col">気分</th></tr>
+                <tr id="row-sleepiness"><th class="label-col">眠さ</th></tr> 
+                <tr id="row-meals"><th class="label-col">食事</th></tr>
+                <tr id="row-sleep"><th class="label-col">睡眠</th></tr>
+                <tr id="row-memo" class="memo-row"><th class="label-col">メモ</th></tr>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import confetti from "https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/+esm";
+
+    // --- ここをあなたのFirebaseコンソールの内容に書き換えてください ---
+    const firebaseConfig = {
+  apiKey: "AIzaSyBImyZoXvOR_2kJSGbgM2NcnXCF2amBxjE",
+  authDomain: "nikki-toru.firebaseapp.com",
+  databaseURL: "https://nikki-toru-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "nikki-toru",
+  storageBucket: "nikki-toru.firebasestorage.app",
+  messagingSenderId: "1036448695640",
+  appId: "1:1036448695640:web:40367141e1d65d7af8512d",
+  measurementId: "G-N28FZ6YC17"
+};
+    // -----------------------------------------------------------
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const dateInput = document.getElementById('target-date');
+    const today = new Date();
+    dateInput.value = today.toISOString().split('T')[0];
+
+    // 初回読み込みとイベント登録
+    updateSeasonalDesign(today.getMonth() + 1);
+    
+    dateInput.addEventListener('change', (e) => {
+        const selectedMonth = new Date(e.target.value).getMonth() + 1;
+        updateSeasonalDesign(selectedMonth);
+        loadCurrentDateData();
+    });
+
+    // データベース全体を監視して履歴を表示
+    onValue(ref(db, 'logs'), (snapshot) => {
+        const data = snapshot.val();
+        showHistory(data);
+        loadCurrentDateData();
+    });
+
+    window.selectItem = function(btn, groupId) {
+        document.querySelectorAll(`#${groupId} .btn-check`).forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    };
+
+    window.handleSave = function() {
+        const dateKey = dateInput.value;
+        const moodBtn = document.querySelector('#mood-group .active');
+        const mood = moodBtn ? moodBtn.innerText.split('\n')[0] : "-";
+        const sleepiness = document.querySelector('#sleepiness-group .active')?.innerText.split('\n')[0] || "-";
+        const meals = Array.from(document.querySelectorAll('.meal-btn')).map(b => b.classList.contains('active') ? "●" : "×").join('');
+        const sTime = document.getElementById('sleepT').value;
+        const wTime = document.getElementById('wakeT').value;
+
+        const newEntry = {
+            date: dateKey,
+            mood: mood,
+            sleepiness: sleepiness,
+            meals: meals,
+            duration: calculateSleep(sTime, wTime),
+            range: `${sTime}-${wTime}`,
+            memo: document.getElementById('memo').value
+        };
+
+        // Firebaseへ保存（日付をキーにする）
+        set(ref(db, 'logs/' + dateKey), newEntry).then(() => {
+            const luck = Math.floor(Math.random() * 4) + 1;
+            if(luck === 4) {
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                alert('クラウド保存完了！大吉です！');
+            } else {
+                alert('クラウドに保存しました。');
+            }
+        });
+    };
+
+    function loadCurrentDateData() {
+        const targetDate = dateInput.value;
+        onValue(ref(db, 'logs/' + targetDate), (snapshot) => {
+            const data = snapshot.val();
+            // フォームのリセット
+            document.querySelectorAll('.btn-check').forEach(b => b.classList.remove('active'));
+            document.getElementById('memo').value = "";
+
+            if (data) {
+                document.querySelectorAll('#mood-group .btn-check').forEach(btn => {
+                    if (btn.innerText.includes(data.mood)) btn.classList.add('active');
+                });
+                document.querySelectorAll('#sleepiness-group .btn-check').forEach(btn => {
+                    if (btn.innerText.includes(data.sleepiness)) btn.classList.add('active');
+                });
+                const mealBtns = document.querySelectorAll('.meal-btn');
+                [...data.meals].forEach((char, i) => {
+                    if (char === "●" && mealBtns[i]) mealBtns[i].classList.add('active');
+                });
+                if (data.range) {
+                    const [s, w] = data.range.split('-');
+                    document.getElementById('sleepT').value = s;
+                    document.getElementById('wakeT').value = w;
+                }
+                document.getElementById('memo').value = data.memo || "";
+            }
+        }, { onlyOnce: true });
+    }
+
+    function showHistory(logs) {
+        if (!logs) return;
+        const historyArray = Object.values(logs).sort((a, b) => new Date(a.date) - new Date(b.date));
+        
+        const rows = {
+            date: document.getElementById('row-date'),
+            mood: document.getElementById('row-mood'),
+            sleepiness: document.getElementById('row-sleepiness'),
+            meals: document.getElementById('row-meals'),
+            sleep: document.getElementById('row-sleep'),
+            memo: document.getElementById('row-memo')
+        };
+
+        // ラベル以外をクリア
+        Object.values(rows).forEach(row => {
+            const label = row.querySelector('th').outerHTML;
+            row.innerHTML = label;
+        });
+
+        historyArray.forEach(item => {
+            const d = item.date.split('-');
+            rows.date.innerHTML += `<td>${d[1]}/${d[2]}</td>`;
+            rows.mood.innerHTML += `<td>${item.mood}</td>`;
+            rows.sleepiness.innerHTML += `<td>${item.sleepiness}</td>`;
+            rows.meals.innerHTML += `<td>${item.meals}</td>`;
+            rows.sleep.innerHTML += `<td>${item.duration}</td>`;
+            rows.memo.innerHTML += `<td>${item.memo}</td>`;
+        });
+    }
+
+    function calculateSleep(start, end) {
+        let [sH, sM] = start.split(':').map(Number);
+        let [eH, eM] = end.split(':').map(Number);
+        let diff = (eH * 60 + eM) - (sH * 60 + sM);
+        if (diff <= 0) diff += 1440;
+        return `${Math.floor(diff/60)}h${diff%60}m`;
+    }
+
+    function updateSeasonalDesign(month) {
+        const body = document.body;
+        const icon = document.getElementById('season-icon');
+        const title = document.getElementById('seasonal-title');
+        body.classList.remove('spring', 'summer', 'autumn', 'winter');
+
+        if (month >= 3 && month <= 5) {
+            body.classList.add('spring'); icon.innerText = "🌸"; title.innerText = "春の日記";
+        } else if (month >= 6 && month <= 8) {
+            body.classList.add('summer'); icon.innerText = "🌻"; title.innerText = "夏の日記";
+        } else if (month >= 9 && month <= 11) {
+            body.classList.add('autumn'); icon.innerText = "🍁"; title.innerText = "秋の日記";
+        } else {
+            body.classList.add('winter'); icon.innerText = "⛄"; title.innerText = "冬の日記";
+        }
+    }
+</script>
+
+</body>
+</html>
