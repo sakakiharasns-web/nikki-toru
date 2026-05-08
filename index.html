@@ -5,21 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>季節の日記 Cloud</title>
     <style>
-        /* スタイルは元のデザインを維持 */
         :root { --primary: #6c5ce7; --bg: #f8f9fa; --card: #ffffff; --accent: yellow; }
         body.spring { --seasonal-bg: #fff0f6; --seasonal-border: #ffdeeb; --accent: #ff92bc; }
         body.summer { --seasonal-bg: #e3f2fd; --seasonal-border: #bbdefb; --accent: #2196f3; }
         body.autumn { --seasonal-bg: #fff3e0; --seasonal-border: #ffe0b2; --accent: #fb8c00; }
         body.winter { --seasonal-bg: #eceff1; --seasonal-border: #cfd8dc; --accent: #607d8b; }
+        
         body { font-family: sans-serif; background: var(--seasonal-bg, var(--bg)); margin: 0; padding: 10px; transition: background-color 1s ease; }
-        .app { width: 100%; max-width: 900px; margin: 0 auto; }
+        
+        /* ログイン画面のスタイル */
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--seasonal-bg, var(--bg)); z-index: 9999; display: flex; justify-content: center; align-items: center; }
+        .login-card { text-align: center; max-width: 320px; width: 90%; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); border-top: 8px solid var(--accent); }
+        .pass-input { text-align: center; letter-spacing: 0.3em; font-size: 1.2rem; margin: 20px 0; border: 2px solid var(--accent); padding: 14px; width: 100%; border-radius: 15px; box-sizing: border-box; outline: none; }
+        
+        .app { width: 100%; max-width: 900px; margin: 0 auto; display: none; } /* 初期状態は非表示 */
+        
         .card { background: var(--card); border-radius: 15px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; border-top: 8px solid var(--accent); }
         .nikki { font-size: 1.5rem; margin: 20px; color: #333; font-weight: 900; flex: 1; }
         h1 { font-size: 2.2rem; color: #333; text-align: center; margin-bottom: 20px; border: dashed 4px var(--accent); background: linear-gradient(transparent 50%, var(--seasonal-border) 50%); }
         .aiueo { display: flex; align-items: center; justify-content: center; padding: 10px; flex-wrap: wrap; }
         #season-icon { font-size: 100px; text-align: center; margin-right: 20px; }
         .date-selector { text-align: center; margin-bottom: 20px; }
-        .date-selector input { padding: 10px; border-radius: 10px; border: 2px solid var(--accent); font-size: 1.1rem; width: 80%; }
+        .date-selector input, .history-filter select { padding: 10px; border-radius: 10px; border: 2px solid var(--accent); font-size: 1.1rem; width: 80%; background: white; }
         h2 { font-size: 1rem; margin-bottom: 8px; border-left: 5px solid var(--accent); padding-left: 10px; color: #444; margin-top: 15px; }
         .grid { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
         .btn-check { flex: 1; border: 2px solid #eee; background: white; border-radius: 12px; padding: 15px 5px; cursor: pointer; font-size: 1.3rem; transition: 0.2s; }
@@ -28,6 +35,8 @@
         input[type="time"], textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1.1rem; box-sizing: border-box; }
         textarea { height: 80px; resize: none; }
         .save-btn { width: 100%; background: var(--accent); color: white; border: none; padding: 18px; border-radius: 35px; font-weight: bold; font-size: 1.2rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .history-filter { text-align: right; margin-bottom: 10px; }
+        .history-filter select { width: auto; font-size: 0.9rem; padding: 5px 10px; }
         .table-container { width: 100%; overflow-x: auto; background: white; border-radius: 8px; }
         table { border-collapse: collapse; min-width: 100%; line-height: 1.1; }
         th.label-col { position: sticky; left: 0; background: var(--seasonal-bg); color: #333; z-index: 10; min-width: 50px; font-size: 0.65rem; border-right: 1.5px solid var(--accent); padding: 4px; }
@@ -38,7 +47,18 @@
 </head>
 <body>
 
-<div class="app">
+<!-- ログイン画面 -->
+<div id="login-screen">
+    <div class="login-card">
+        <h2 style="border:none; text-align:center; padding:0;">🌿 合言葉</h2>
+        <input type="password" id="pass-input" class="pass-input" maxlength="6" placeholder="******" onkeydown="if(event.key==='Enter') window.checkPassword()">
+        <button class="save-btn" onclick="window.checkPassword()">扉を開ける</button>
+        <p id="error-msg" style="color:red; font-size:0.8rem; margin-top:15px; display:none;">合言葉が違います</p>
+    </div>
+</div>
+
+<!-- アプリ本体 -->
+<div class="app" id="main-app">
     <div class="card">
         <h1 id="seasonal-title">今日の日記</h1>
         <div class="aiueo"> 
@@ -88,7 +108,12 @@
     </div>
 
     <div class="card history-card">
-        <h2 style="font-size: 0.8rem; margin-bottom: 5px;">履歴（全デバイス共通）</h2>
+        <div class="grid" style="align-items: center; justify-content: space-between; margin-bottom: 10px;">
+            <h2 style="font-size: 0.8rem; margin: 0;">履歴</h2>
+            <div class="history-filter">
+                <select id="month-filter"></select>
+            </div>
+        </div>
         <div class="table-container">
             <table id="matrix-table">
                 <tr id="row-date"><th class="label-col">日付</th></tr>
@@ -104,44 +129,81 @@
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getDatabase, ref, set, onValue, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
     import confetti from "https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/+esm";
 
-    // --- ここをあなたのFirebaseコンソールの内容に書き換えてください ---
     const firebaseConfig = {
-  apiKey: "AIzaSyBImyZoXvOR_2kJSGbgM2NcnXCF2amBxjE",
-  authDomain: "nikki-toru.firebaseapp.com",
-  databaseURL: "https://nikki-toru-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "nikki-toru",
-  storageBucket: "nikki-toru.firebasestorage.app",
-  messagingSenderId: "1036448695640",
-  appId: "1:1036448695640:web:40367141e1d65d7af8512d",
-  measurementId: "G-N28FZ6YC17"
-};
-    // -----------------------------------------------------------
+        apiKey: "AIzaSyBImyZoXvOR_2kJSGbgM2NcnXCF2amBxjE",
+        authDomain: "nikki-toru.firebaseapp.com",
+        databaseURL: "https://nikki-toru-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "nikki-toru",
+        storageBucket: "nikki-toru.firebasestorage.app",
+        messagingSenderId: "1036448695640",
+        appId: "1:1036448695640:web:40367141e1d65d7af8512d",
+        measurementId: "G-N28FZ6YC17"
+    };
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
     const dateInput = document.getElementById('target-date');
+    const monthFilter = document.getElementById('month-filter');
     const today = new Date();
     dateInput.value = today.toISOString().split('T')[0];
+    const CORRECT_PASS = "snssns";
 
-    // 初回読み込みとイベント登録
+    let allLogs = {};
+
+    // ログインチェック関数
+    window.checkPassword = function() {
+        const val = document.getElementById('pass-input').value;
+        if(val === CORRECT_PASS) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            startApp(); // ログイン成功後にアプリ起動
+        } else {
+            document.getElementById('error-msg').style.display = 'block';
+        }
+    };
+
+    function startApp() {
+        updateSeasonalDesign(today.getMonth() + 1);
+        setupMonthFilter();
+        
+        onValue(ref(db, 'logs'), (snapshot) => {
+            allLogs = snapshot.val() || {};
+            showHistory(allLogs);
+            loadCurrentDateData();
+        });
+    }
+
+    // 初回のみ季節デザインを反映（ログイン画面の背景用）
     updateSeasonalDesign(today.getMonth() + 1);
-    
+
     dateInput.addEventListener('change', (e) => {
         const selectedMonth = new Date(e.target.value).getMonth() + 1;
         updateSeasonalDesign(selectedMonth);
         loadCurrentDateData();
     });
 
-    // データベース全体を監視して履歴を表示
-    onValue(ref(db, 'logs'), (snapshot) => {
-        const data = snapshot.val();
-        showHistory(data);
-        loadCurrentDateData();
+    monthFilter.addEventListener('change', () => {
+        showHistory(allLogs);
     });
+
+    function setupMonthFilter() {
+        const currentYear = today.getFullYear();
+        const currentMonth = today.getMonth() + 1;
+        monthFilter.innerHTML = "";
+        for (let i = 0; i < 12; i++) {
+            let d = new Date(currentYear, currentMonth - 1 - i, 1);
+            let y = d.getFullYear();
+            let m = d.getMonth() + 1;
+            let val = `${y}-${String(m).padStart(2, '0')}`;
+            let text = `${y}年${m}月`;
+            let opt = new Option(text, val);
+            monthFilter.add(opt);
+        }
+    }
 
     window.selectItem = function(btn, groupId) {
         document.querySelectorAll(`#${groupId} .btn-check`).forEach(b => b.classList.remove('active'));
@@ -167,7 +229,6 @@
             memo: document.getElementById('memo').value
         };
 
-        // Firebaseへ保存（日付をキーにする）
         set(ref(db, 'logs/' + dateKey), newEntry).then(() => {
             const luck = Math.floor(Math.random() * 4) + 1;
             if(luck === 4) {
@@ -181,36 +242,37 @@
 
     function loadCurrentDateData() {
         const targetDate = dateInput.value;
-        onValue(ref(db, 'logs/' + targetDate), (snapshot) => {
-            const data = snapshot.val();
-            // フォームのリセット
-            document.querySelectorAll('.btn-check').forEach(b => b.classList.remove('active'));
-            document.getElementById('memo').value = "";
-
-            if (data) {
-                document.querySelectorAll('#mood-group .btn-check').forEach(btn => {
-                    if (btn.innerText.includes(data.mood)) btn.classList.add('active');
-                });
-                document.querySelectorAll('#sleepiness-group .btn-check').forEach(btn => {
-                    if (btn.innerText.includes(data.sleepiness)) btn.classList.add('active');
-                });
-                const mealBtns = document.querySelectorAll('.meal-btn');
+        const data = allLogs[targetDate];
+        document.querySelectorAll('.btn-check').forEach(b => b.classList.remove('active'));
+        document.getElementById('memo').value = "";
+        if (data) {
+            document.querySelectorAll('#mood-group .btn-check').forEach(btn => {
+                if (btn.innerText.includes(data.mood)) btn.classList.add('active');
+            });
+            document.querySelectorAll('#sleepiness-group .btn-check').forEach(btn => {
+                if (btn.innerText.includes(data.sleepiness)) btn.classList.add('active');
+            });
+            const mealBtns = document.querySelectorAll('.meal-btn');
+            if(data.meals) {
                 [...data.meals].forEach((char, i) => {
                     if (char === "●" && mealBtns[i]) mealBtns[i].classList.add('active');
                 });
-                if (data.range) {
-                    const [s, w] = data.range.split('-');
-                    document.getElementById('sleepT').value = s;
-                    document.getElementById('wakeT').value = w;
-                }
-                document.getElementById('memo').value = data.memo || "";
             }
-        }, { onlyOnce: true });
+            if (data.range) {
+                const [s, w] = data.range.split('-');
+                document.getElementById('sleepT').value = s;
+                document.getElementById('wakeT').value = w;
+            }
+            document.getElementById('memo').value = data.memo || "";
+        }
     }
 
     function showHistory(logs) {
         if (!logs) return;
-        const historyArray = Object.values(logs).sort((a, b) => new Date(a.date) - new Date(b.date));
+        const selectedMonth = monthFilter.value;
+        const historyArray = Object.values(logs)
+            .filter(item => item.date.startsWith(selectedMonth))
+            .sort((a, b) => new Date(a.date) - new Date(b.date));
         
         const rows = {
             date: document.getElementById('row-date'),
@@ -221,20 +283,24 @@
             memo: document.getElementById('row-memo')
         };
 
-        // ラベル以外をクリア
         Object.values(rows).forEach(row => {
             const label = row.querySelector('th').outerHTML;
             row.innerHTML = label;
         });
+
+        if (historyArray.length === 0) {
+            Object.values(rows).forEach(row => row.innerHTML += `<td style="color:#ccc">なし</td>`);
+            return;
+        }
 
         historyArray.forEach(item => {
             const d = item.date.split('-');
             rows.date.innerHTML += `<td>${d[1]}/${d[2]}</td>`;
             rows.mood.innerHTML += `<td>${item.mood}</td>`;
             rows.sleepiness.innerHTML += `<td>${item.sleepiness}</td>`;
-            rows.meals.innerHTML += `<td>${item.meals}</td>`;
+            rows.meals.innerHTML += `<td>${item.meals || "×××××"}</td>`;
             rows.sleep.innerHTML += `<td>${item.duration}</td>`;
-            rows.memo.innerHTML += `<td>${item.memo}</td>`;
+            rows.memo.innerHTML += `<td>${item.memo || ""}</td>`;
         });
     }
 
@@ -253,13 +319,13 @@
         body.classList.remove('spring', 'summer', 'autumn', 'winter');
 
         if (month >= 3 && month <= 5) {
-            body.classList.add('spring'); icon.innerText = "🌸"; title.innerText = "春の日記";
+            body.classList.add('spring'); if(icon) icon.innerText = "🌸"; if(title) title.innerText = "春の日記";
         } else if (month >= 6 && month <= 8) {
-            body.classList.add('summer'); icon.innerText = "🌻"; title.innerText = "夏の日記";
+            body.classList.add('summer'); if(icon) icon.innerText = "🌻"; if(title) title.innerText = "夏の日記";
         } else if (month >= 9 && month <= 11) {
-            body.classList.add('autumn'); icon.innerText = "🍁"; title.innerText = "秋の日記";
+            body.classList.add('autumn'); if(icon) icon.innerText = "🍁"; if(title) title.innerText = "秋の日記";
         } else {
-            body.classList.add('winter'); icon.innerText = "⛄"; title.innerText = "冬の日記";
+            body.classList.add('winter'); if(icon) icon.innerText = "⛄"; if(title) title.innerText = "冬の日記";
         }
     }
 </script>
