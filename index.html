@@ -31,9 +31,17 @@
         .grid { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
         .btn-check { flex: 1; border: 2px solid #eee; background: white; border-radius: 12px; padding: 15px 5px; cursor: pointer; font-size: 1.3rem; transition: 0.2s; }
         .btn-check.active { border-color: var(--accent); background: var(--seasonal-bg); transform: scale(0.95); }
-        .row { display: flex; gap: 15px; margin-bottom: 20px; }
-        input[type="time"], textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1.1rem; box-sizing: border-box; }
-        textarea { height: 80px; resize: none; }
+        
+        /* 睡眠複数入力用のスタイル */
+        .sleep-input-box { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .sleep-input-box input[type="time"] { padding: 8px; border-radius: 8px; border: 1.5px solid #ccc; font-size: 1rem; }
+        .add-sleep-btn { background: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .sleep-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 15px; }
+        .sleep-item { display: flex; justify-content: space-between; align-items: center; background: #f1f3f5; padding: 6px 12px; border-radius: 8px; font-size: 0.95rem; }
+        .sleep-del-btn { background: #ff6b6b; color: white; border: none; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 0.8rem; }
+        .total-sleep-display { text-align: right; font-weight: bold; font-size: 0.95rem; color: #444; margin-bottom: 10px; }
+
+        textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1.1rem; box-sizing: border-box; height: 80px; resize: none; }
         .save-btn { width: 100%; background: var(--accent); color: white; border: none; padding: 18px; border-radius: 35px; font-weight: bold; font-size: 1.2rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         .history-filter { text-align: right; margin-bottom: 10px; }
         .history-filter select { width: auto; font-size: 0.9rem; padding: 5px 10px; }
@@ -42,6 +50,7 @@
         th.label-col { position: sticky; left: 0; background: var(--seasonal-bg); color: #333; z-index: 10; min-width: 50px; font-size: 0.65rem; border-right: 1.5px solid var(--accent); padding: 4px; }
         td, th { border: 1px solid #eee; padding: 3px; text-align: center; min-width: 45px; font-size: 0.65rem; }
         .memo-row td { font-size: 0.6rem; white-space: normal; text-align: left; padding: 4px; }
+        .sleep-cell { font-size: 0.6rem; text-align: left; padding: 4px; white-space: pre-line; }
         span { font-size: 0.7rem; }
     </style>
 </head>
@@ -97,11 +106,15 @@
             <div class="meal-unit"><span class="meal-label">おやつ</span><button class="btn-check meal-btn" onclick="this.classList.toggle('active')">🍭</button></div>
         </div>
 
-        <h2>睡眠</h2>
-        <div class="row">
-            <div style="flex:1"><span>寝た</span><input type="time" id="sleepT" step="900" value="23:00"></div>
-            <div style="flex:1"><span>起きた</span><input type="time" id="wakeT" step="900" value="07:00"></div>
+        <h2>睡眠時間の登録（複数回入力可）</h2>
+        <div class="sleep-input-box">
+            <input type="time" id="sleep-start" value="23:00">
+            <span>〜</span>
+            <input type="time" id="sleep-end" value="06:00">
+            <button class="add-sleep-btn" onclick="addSleepRecord()">＋追加</button>
         </div>
+        <div class="sleep-list" id="sleep-list"></div>
+        <div class="total-sleep-display">合計: <span id="total-sleep-hours">0</span> 時間</div>
 
         <textarea id="memo" placeholder="今日のメモ..."></textarea>
         <button class="save-btn" onclick="handleSave()">クラウドに保存する</button>
@@ -153,14 +166,14 @@
     const CORRECT_PASS = "snssns";
 
     let allLogs = {};
+    let currentSleepRecords = []; // { start: "23:00", end: "06:00", hours: 7.0 } の配列
 
-    // ログインチェック関数
     window.checkPassword = function() {
         const val = document.getElementById('pass-input').value;
         if(val === CORRECT_PASS) {
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('main-app').style.display = 'block';
-            startApp(); // ログイン成功後にアプリ起動
+            startApp();
         } else {
             document.getElementById('error-msg').style.display = 'block';
         }
@@ -177,7 +190,6 @@
         });
     }
 
-    // 初回のみ季節デザインを反映（ログイン画面の背景用）
     updateSeasonalDesign(today.getMonth() + 1);
 
     dateInput.addEventListener('change', (e) => {
@@ -210,22 +222,61 @@
         btn.classList.add('active');
     };
 
+    // 睡眠レコード計算＆追加
+    window.addSleepRecord = function() {
+        const start = document.getElementById('sleep-start').value;
+        const end = document.getElementById('sleep-end').value;
+        if (!start || !end) return;
+
+        let [sH, sM] = start.split(':').map(Number);
+        let [eH, eM] = end.split(':').map(Number);
+        
+        let diffMinutes = (eH * 60 + eM) - (sH * 60 + sM);
+        if (diffMinutes <= 0) diffMinutes += 24 * 60; // 日をまたぐ計算
+
+        const hours = Math.round((diffMinutes / 60) * 10) / 10;
+        currentSleepRecords.push({ start, end, hours });
+        renderSleepList();
+    };
+
+    window.removeSleepRecord = function(index) {
+        currentSleepRecords.splice(index, 1);
+        renderSleepList();
+    };
+
+    function renderSleepList() {
+        const container = document.getElementById('sleep-list');
+        container.innerHTML = "";
+        let total = 0;
+        currentSleepRecords.forEach((rec, idx) => {
+            total += rec.hours;
+            container.innerHTML += `
+                <div class="sleep-item">
+                    <span>🌙 ${rec.start} 〜 ${rec.end} (${rec.hours}h)</span>
+                    <button class="sleep-del-btn" onclick="removeSleepRecord(${idx})">削除</button>
+                </div>
+            `;
+        });
+        document.getElementById('total-sleep-hours').innerText = (Math.round(total * 10) / 10).toFixed(1);
+    }
+
     window.handleSave = function() {
         const dateKey = dateInput.value;
         const moodBtn = document.querySelector('#mood-group .active');
         const mood = moodBtn ? moodBtn.innerText.split('\n')[0] : "-";
         const sleepiness = document.querySelector('#sleepiness-group .active')?.innerText.split('\n')[0] || "-";
         const meals = Array.from(document.querySelectorAll('.meal-btn')).map(b => b.classList.contains('active') ? "●" : "×").join('');
-        const sTime = document.getElementById('sleepT').value;
-        const wTime = document.getElementById('wakeT').value;
+        
+        const totalHours = currentSleepRecords.reduce((sum, r) => sum + r.hours, 0);
+        const durationStr = totalHours > 0 ? `${(Math.round(totalHours * 10) / 10).toFixed(1)}h` : "-";
 
         const newEntry = {
             date: dateKey,
             mood: mood,
             sleepiness: sleepiness,
             meals: meals,
-            duration: calculateSleep(sTime, wTime),
-            range: `${sTime}-${wTime}`,
+            duration: durationStr,
+            sleepRecords: currentSleepRecords,
             memo: document.getElementById('memo').value
         };
 
@@ -245,6 +296,8 @@
         const data = allLogs[targetDate];
         document.querySelectorAll('.btn-check').forEach(b => b.classList.remove('active'));
         document.getElementById('memo').value = "";
+        currentSleepRecords = [];
+
         if (data) {
             document.querySelectorAll('#mood-group .btn-check').forEach(btn => {
                 if (btn.innerText.includes(data.mood)) btn.classList.add('active');
@@ -258,13 +311,12 @@
                     if (char === "●" && mealBtns[i]) mealBtns[i].classList.add('active');
                 });
             }
-            if (data.range) {
-                const [s, w] = data.range.split('-');
-                document.getElementById('sleepT').value = s;
-                document.getElementById('wakeT').value = w;
+            if (data.sleepRecords && Array.isArray(data.sleepRecords)) {
+                currentSleepRecords = data.sleepRecords;
             }
             document.getElementById('memo').value = data.memo || "";
         }
+        renderSleepList();
     }
 
     function showHistory(logs) {
@@ -299,17 +351,18 @@
             rows.mood.innerHTML += `<td>${item.mood}</td>`;
             rows.sleepiness.innerHTML += `<td>${item.sleepiness}</td>`;
             rows.meals.innerHTML += `<td>${item.meals || "×××××"}</td>`;
-            rows.sleep.innerHTML += `<td>${item.duration}</td>`;
+            
+            // 睡眠明細の構築
+            let sleepText = "-";
+            if (item.sleepRecords && item.sleepRecords.length > 0) {
+                const details = item.sleepRecords.map(r => `${r.start}-${r.end}`).join('\n');
+                sleepText = `${details}\n(計${item.duration})`;
+            } else if (item.duration) {
+                sleepText = item.duration;
+            }
+            rows.sleep.innerHTML += `<td class="sleep-cell">${sleepText}</td>`;
             rows.memo.innerHTML += `<td>${item.memo || ""}</td>`;
         });
-    }
-
-    function calculateSleep(start, end) {
-        let [sH, sM] = start.split(':').map(Number);
-        let [eH, eM] = end.split(':').map(Number);
-        let diff = (eH * 60 + eM) - (sH * 60 + sM);
-        if (diff <= 0) diff += 1440;
-        return `${Math.floor(diff/60)}h${diff%60}m`;
     }
 
     function updateSeasonalDesign(month) {
